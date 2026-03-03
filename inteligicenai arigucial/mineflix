@@ -1,0 +1,307 @@
+import tkinter as tk
+from tkinter import messagebox
+
+# ================= CORES =================
+BG = "#141414"
+CARD = "#1f1f1f"
+BTN = "#E50914"
+BTN_HOVER = "#f40612"
+TEXT = "white"
+
+# ================= DADOS =================
+
+class Filme:
+    def __init__(self, titulo, categoria):
+        self.titulo = titulo
+        self.categoria = categoria
+        self.views = 0
+
+class Perfil:
+    def __init__(self, nome):
+        self.nome = nome
+        self.minha_lista = []
+        self.continuar_assistindo = []
+
+# ================= APP =================
+
+class MiniNetflix:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Mini Netflix")
+        self.root.geometry("1100x650")
+        self.root.configure(bg=BG)
+
+        self.perfis = []
+        self.perfil_atual = None
+
+        self.filmes = [
+            Filme("Matrix", "Ação"),
+            Filme("Vingadores", "Ação"),
+            Filme("Batman", "Ação"),
+            Filme("Interestelar", "Ficção"),
+            Filme("Star Wars", "Ficção"),
+            Filme("Toy Story", "Animação"),
+            Filme("Up", "Animação"),
+            Filme("Titanic", "Romance"),
+            Filme("La La Land", "Romance"),
+            Filme("Coringa", "Drama"),
+        ]
+
+        self.tela_perfis()
+
+    # ================= UTIL =================
+
+    def limpar(self):
+        for w in self.root.winfo_children():
+            w.destroy()
+
+    def botao_netflix(self, parent, texto, comando, largura=12):
+        btn = tk.Button(
+            parent,
+            text=texto,
+            bg=BTN,
+            fg=TEXT,
+            activebackground=BTN_HOVER,
+            activeforeground=TEXT,
+            font=("Arial", 12, "bold"),
+            relief="flat",
+            bd=0,
+            width=largura,
+            cursor="hand2",
+            command=comando
+        )
+        btn.bind("<Enter>", lambda e: btn.config(bg=BTN_HOVER))
+        btn.bind("<Leave>", lambda e: btn.config(bg=BTN))
+        return btn
+
+    # ================= PERFIS =================
+
+    def tela_perfis(self):
+        self.limpar()
+
+        tk.Label(
+            self.root,
+            text="Quem está assistindo?",
+            fg=TEXT,
+            bg=BG,
+            font=("Arial", 28, "bold")
+        ).pack(pady=40)
+
+        self.entry_nome = tk.Entry(self.root, font=("Arial", 16), justify="center")
+        self.entry_nome.pack(pady=10)
+
+        self.botao_netflix(
+            self.root,
+            "Adicionar Perfil",
+            self.criar_perfil,
+            largura=20
+        ).pack(pady=15)
+
+        frame = tk.Frame(self.root, bg=BG)
+        frame.pack(pady=30)
+
+        for perfil in self.perfis:
+            self.botao_netflix(
+                frame,
+                perfil.nome,
+                lambda p=perfil: self.entrar_perfil(p),
+                largura=16
+            ).pack(side="left", padx=15)
+
+    def criar_perfil(self):
+        nome = self.entry_nome.get()
+        if nome:
+            self.perfis.append(Perfil(nome))
+            self.entry_nome.delete(0, tk.END)
+            self.tela_perfis()
+
+    def entrar_perfil(self, perfil):
+        self.perfil_atual = perfil
+        self.tela_principal()
+
+    # ================= TELA PRINCIPAL =================
+
+    def tela_principal(self):
+        self.limpar()
+
+        # Top bar
+        top = tk.Frame(self.root, bg="black", height=60)
+        top.pack(fill="x")
+
+        tk.Label(
+            top,
+            text="NETFLIX",
+            fg=BTN,
+            bg="black",
+            font=("Arial", 24, "bold")
+        ).pack(side="left", padx=20)
+
+        tk.Label(
+            top,
+            text=self.perfil_atual.nome,
+            fg=TEXT,
+            bg="black",
+            font=("Arial", 14)
+        ).pack(side="right", padx=10)
+
+        self.botao_netflix(
+            top,
+            "Trocar perfil",
+            self.tela_perfis,
+            largura=14
+        ).pack(side="right", padx=20)
+
+        # Barra de busca
+        busca = tk.Frame(self.root, bg=BG)
+        busca.pack(fill="x", pady=10)
+
+        self.entry_busca = tk.Entry(busca, font=("Arial", 14))
+        self.entry_busca.pack(side="left", padx=10)
+
+        self.botao_netflix(busca, "Buscar", self.buscar_filme, 8).pack(side="left")
+
+        categorias = ["Todas"] + sorted(set(f.categoria for f in self.filmes))
+        self.categoria_var = tk.StringVar(value="Todas")
+
+        tk.OptionMenu(
+            busca,
+            self.categoria_var,
+            *categorias,
+            command=self.filtrar_categoria
+        ).pack(side="left", padx=10)
+
+        self.botao_netflix(busca, "Minha Lista", self.tela_minha_lista, 12)\
+            .pack(side="right", padx=10)
+        self.botao_netflix(busca, "Mais assistidos", self.tela_mais_assistidos, 14)\
+            .pack(side="right")
+
+        # Conteúdo
+        self.conteudo = tk.Frame(self.root, bg=BG)
+        self.conteudo.pack(fill="both", expand=True)
+
+        self.mostrar_continuar_assistindo()
+        self.mostrar_filmes(self.filmes)
+
+    # ================= FILMES =================
+
+    def mostrar_continuar_assistindo(self):
+        if not self.perfil_atual.continuar_assistindo:
+            return
+
+        tk.Label(
+            self.conteudo,
+            text="Continuar assistindo",
+            fg=TEXT,
+            bg=BG,
+            font=("Arial", 18, "bold")
+        ).pack(anchor="w", padx=20, pady=(20, 5))
+
+        linha = tk.Frame(self.conteudo, bg=BG)
+        linha.pack(anchor="w", padx=20)
+
+        for filme in self.perfil_atual.continuar_assistindo:
+            self.card_filme(linha, filme)
+
+    def mostrar_filmes(self, filmes):
+        categorias = {}
+        for f in filmes:
+            categorias.setdefault(f.categoria, []).append(f)
+
+        for categoria, lista in categorias.items():
+            tk.Label(
+                self.conteudo,
+                text=categoria,
+                fg=TEXT,
+                bg=BG,
+                font=("Arial", 18, "bold")
+            ).pack(anchor="w", padx=20, pady=(20, 5))
+
+            linha = tk.Frame(self.conteudo, bg=BG)
+            linha.pack(anchor="w", padx=20)
+
+            for filme in lista:
+                self.card_filme(linha, filme)
+
+    def card_filme(self, parent, filme):
+        card = tk.Frame(parent, bg=CARD, width=160, height=230)
+        card.pack(side="left", padx=10, pady=10)
+        card.pack_propagate(False)
+
+        tk.Label(
+            card,
+            text=filme.titulo,
+            fg=TEXT,
+            bg=CARD,
+            wraplength=140,
+            font=("Arial", 11, "bold")
+        ).pack(pady=12)
+
+        self.botao_netflix(
+            card,
+            "▶ Assistir",
+            lambda f=filme: self.assistir(f),
+            12
+        ).pack(pady=5)
+
+        self.botao_netflix(
+            card,
+            "+ Minha Lista",
+            lambda f=filme: self.add_lista(f),
+            12
+        ).pack(pady=5)
+
+    # ================= AÇÕES =================
+
+    def assistir(self, filme):
+        filme.views += 1
+
+        if filme in self.perfil_atual.continuar_assistindo:
+            self.perfil_atual.continuar_assistindo.remove(filme)
+
+        self.perfil_atual.continuar_assistindo.insert(0, filme)
+
+        messagebox.showinfo("Assistindo", filme.titulo)
+        self.tela_principal()
+
+    def add_lista(self, filme):
+        if filme not in self.perfil_atual.minha_lista:
+            self.perfil_atual.minha_lista.append(filme)
+            messagebox.showinfo("Minha Lista", "Adicionado!")
+        else:
+            messagebox.showwarning("Minha Lista", "Já está na sua lista")
+
+    def buscar_filme(self):
+        termo = self.entry_busca.get().lower()
+        self.conteudo.destroy()
+        self.conteudo = tk.Frame(self.root, bg=BG)
+        self.conteudo.pack(fill="both", expand=True)
+        self.mostrar_filmes([f for f in self.filmes if termo in f.titulo.lower()])
+
+    def filtrar_categoria(self, categoria):
+        self.conteudo.destroy()
+        self.conteudo = tk.Frame(self.root, bg=BG)
+        self.conteudo.pack(fill="both", expand=True)
+
+        if categoria == "Todas":
+            self.mostrar_filmes(self.filmes)
+        else:
+            self.mostrar_filmes([f for f in self.filmes if f.categoria == categoria])
+
+    def tela_minha_lista(self):
+        self.conteudo.destroy()
+        self.conteudo = tk.Frame(self.root, bg=BG)
+        self.conteudo.pack(fill="both", expand=True)
+        self.mostrar_filmes(self.perfil_atual.minha_lista)
+
+    def tela_mais_assistidos(self):
+        ordenados = sorted(self.filmes, key=lambda f: f.views, reverse=True)
+        self.conteudo.destroy()
+        self.conteudo = tk.Frame(self.root, bg=BG)
+        self.conteudo.pack(fill="both", expand=True)
+        self.mostrar_filmes(ordenados)
+
+# ================= EXECUÇÃO =================
+
+root = tk.Tk()
+MiniNetflix(root)
+root.mainloop()
